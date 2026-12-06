@@ -473,7 +473,7 @@
     box.className = 'widget c-sky';
     box.append(tag('✏️ Your turn'), h('h3', {}, 'Tell us what you think!'),
       h('p', { class: 'muted small' }, 'Your answers are saved on this device. Write them, or talk about them with your family.'),
-      blocks, h('div', { class: 'row', style: { marginTop: '14px' } }, copyBtn));
+      ...blocks, h('div', { class: 'row', style: { marginTop: '14px' } }, copyBtn));
   };
 
   function flavorLab(q, onSave) {
