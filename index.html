@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff8ec">
+<meta name="description" content="Navon's English News for kids: read the Hanukkah edition, tap any word to see it in Hebrew, and play word trivia.">
+<title>Navon's English News · Kids Edition</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%232f6bff'/><text x='50' y='70' font-size='60' text-anchor='middle'>📰</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="read-progress" id="readProgress" aria-hidden="true"></div>
+<header class="topbar">
+  <a class="logo" href="#/" aria-label="Navon's English News, home">
+    <span class="logo-mark" aria-hidden="true">📰</span>
+    <span><b>Navon's English News</b><small>Hanukkah Edition · Issue 1</small></span>
+  </a>
+  <nav class="bottomnav" aria-label="Main">
+    <a href="#/" data-nav="home"><span aria-hidden="true">🏠</span>Home</a>
+    <a href="#/stories" data-nav="stories"><span aria-hidden="true">📰</span>Stories</a>
+    <a href="#/trivia" data-nav="trivia"><span aria-hidden="true">🧠</span>Word Quiz</a>
+    <a href="#/me" data-nav="me"><span aria-hidden="true">⭐</span>My Stars</a>
+  </nav>
+  <button class="chip-btn icon-btn" id="soundBtn" type="button" aria-label="Sound effects on" title="Sound effects">🔔</button>
+  <a class="chip-btn stars-chip" id="starsChip" href="#/me" aria-label="My stars"><span aria-hidden="true">⭐</span><b id="starCount">0</b></a>
+</header>
+<main id="app" aria-live="polite"></main>
+<noscript><p style="padding:20px">This newspaper needs JavaScript to work.</p></noscript>
+<script src="js/glossary.js"></script>
+<script src="js/issue.js"></script>
+<script src="js/app.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/trivia.js"></script>
+<script>NEN.start();</script>
+</body>
+</html>
