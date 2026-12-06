@@ -1,12 +1,22 @@
 // Content of Navon's English News, Hanukkah Edition (Issue 1),
 // written by the students of Yitzhak Navon School.
 // Original newspaper: https://harel-k.github.io/Navons-English-News/
-window.ISSUE = {
+//
+// window.ISSUES is the list of issues, newest first. The front page shows the issue whose
+// from..to period contains today's date (otherwise the newest one). To add a new issue,
+// put a new object at the top of the list with its own id, dates, photos and articles.
+window.ISSUES = [{
   id: 'hanukkah-01',
   name: "Navon's English News",
   school: 'Yitzhak Navon School',
   issue: 'Issue 1',
   edition: 'Hanukkah Edition',
+  month: 'December 2026',
+  from: '2026-11-15',
+  to: '2027-01-15',
+  holiday: { name: 'Hanukkah', firstNight: '2026-12-04', nights: 8 },
+  lead: 'history',
+  coverLine: 'Candlelight for the Festival of Lights',
   tagline: 'A little light. A lot to discover.',
   original: 'https://harel-k.github.io/Navons-English-News/?edition=hanukkah-01',
   pdf: 'https://harel-k.github.io/Navons-English-News/issues/hanukkah-01/Navons_English_News_Hanukkah.pdf',
@@ -250,4 +260,4 @@ window.ISSUE = {
     { bonus: true, id: 'b4', q: 'Would you rather have eight days of presents or eight days of unlimited donuts?', type: 'versus', options: ['🎁 Eight days of presents', '🍩 Eight days of unlimited donuts'] },
     { bonus: true, id: 'b5', q: 'Describe Hanukkah in THREE words.', type: 'three' }
   ]
-};
+}];

@@ -62,7 +62,8 @@
   /* ----- History: light the hanukkiah ----- */
   widgets.hanukkiah = box => {
     box.className = 'widget c-purple';
-    let night = 1, lit = new Set(), shamash = false;
+    const tn = NEN.tonight && NEN.tonight();
+    let night = tn ? tn.night : 1, lit = new Set(), shamash = false;
     const hk = h('div', { class: 'hk' });
     const msg = h('div', { class: 'hk-msg', role: 'status' });
     const nights = h('div', { class: 'nights', role: 'group', 'aria-label': 'Choose the night' });
@@ -105,7 +106,7 @@
     box.append(tag('🕎 Try it'), h('h3', {}, 'Light the Hanukkiah'),
       h('p', { class: 'muted' }, 'Choose a night. Tap the shamash (the helper candle), then tap each candle to light it.'),
       h('div', { class: 'hk-wrap' }, hk, h('div', { class: 'hk-base' }), h('div', { class: 'hk-foot' }), msg, nights));
-    say('Night 1: light the shamash first.');
+    say((tn && tn.phase === 'during' ? 'Tonight is night ' : 'Night ') + night + ': light the shamash first.');
     draw();
   };
 

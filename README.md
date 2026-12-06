@@ -23,6 +23,9 @@ then open http://localhost:8765.
 - **Word Quiz** (trivia) on all Word Desk words: Easy / Medium / Hard, with listening, fill-the-gap and spelling questions, streaks and a "Practice my mistakes" mode.
 - **Stars and badges**, saved only in the browser on this device (localStorage).
 
+## Adding a new issue
+In `js/issue.js`, `window.ISSUES` is a list of issues, newest first. Each issue has `from` / `to` dates: the front page shows the issue whose period contains today (otherwise the newest). `holiday` drives the "Tonight is night N" strip, and `lead` picks the lead story of the front page. Old issues stay reachable with `?issue=<id>`.
+
 ## Files
 - `js/issue.js`: the newspaper content (articles, Word Desk lists, quizzes, questionnaire).
 - `js/glossary.js`: English to Hebrew glossary from the original newspaper.

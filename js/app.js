@@ -1,7 +1,26 @@
 'use strict';
 /* Navon's English News for kids: core app (router, articles, word lookup, stars). */
 window.NEN = (() => {
+  /* ---------- which issue is on the front page ---------- */
+  const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const ISSUES = window.ISSUES || [window.ISSUE];
+  const todayStr = ymd(new Date());
+  const wanted = new URLSearchParams(location.search).get('issue');
+  window.ISSUE = ISSUES.find(i => i.id === wanted) || ISSUES.find(i => i.from && i.from <= todayStr && todayStr <= i.to) || ISSUES[0];
   const I = window.ISSUE;
+
+  /** Where are we in this issue's holiday? Used for the "tonight" strip and the hanukkiah. */
+  function tonight() {
+    const hd = I.holiday; if (!hd) return null;
+    const first = new Date(hd.firstNight + 'T00:00:00');
+    const now = new Date(); now.setHours(0, 0, 0, 0);
+    const diff = Math.round((now - first) / 864e5);
+    const s = n => (n === 1 ? '' : 's');
+    if (diff < 0) return { night: 1, phase: 'before', text: `${hd.name} starts in ${-diff} day${s(-diff)}!`, sub: 'Get ready to light the first candle.' };
+    if (diff < hd.nights) return { night: diff + 1, phase: 'during', text: `Tonight is night ${diff + 1} of ${hd.name}`, sub: `Light ${diff + 1} candle${s(diff + 1)} and the shamash.` };
+    if (diff === hd.nights) return { night: hd.nights, phase: 'last', text: `Today is the last day of ${hd.name}`, sub: 'What a week of lights!' };
+    return { night: hd.nights, phase: 'after', text: `Happy ${hd.name}!`, sub: 'Thank you for reading. See you in the next issue!' };
+  }
   const G = window.GLOSSARY || {};
   const app = document.getElementById('app');
   const views = {};
@@ -236,61 +255,116 @@ window.NEN = (() => {
   }
 
   /* ---------- views ---------- */
-  function storyCard(a) {
+  const titleOf = a => a.title === 'Dear Readers,' ? "Editor's Note" : a.title;
+  function dek(a) {
+    if (a.dek) return a.dek;
+    if (a.subtitle) return a.subtitle;
+    const q = a.blocks.find(b => b.q); if (q) return q.q;
+    const p = a.blocks.find(b => b.p); if (!p) return '';
+    const first = (p.p.match(/^[^.!?]+[.!?]/) || [p.p])[0];
+    return first.length > 120 ? first.slice(0, 117).replace(/\s+\S*$/, '') + '…' : first;
+  }
+  const byline = a => 'By ' + a.author.replace(' | ', ' & ');
+
+  /** A newspaper "brief": kicker, headline, one line, byline, small picture. */
+  function brief(a) {
     const done = D().read[a.id];
-    return h('a', { class: 'story c-' + a.color, href: '#/a/' + a.id },
-      h('div', { class: 'story-pic' }, a.image ? h('img', { src: I.photos[a.image].src, alt: '', loading: 'lazy' }) : emojiHero(a, true)),
-      h('div', { class: 'story-body' },
-        h('span', { class: 'kicker' }, a.emoji + ' ' + a.kicker),
-        h('h3', {}, a.title === 'Dear Readers,' ? "Editor's Note" : a.title),
-        h('div', { class: 'meta' }, h('span', {}, 'By ' + a.author.split(' | ')[0]),
-          done ? h('span', { class: 'done-tag' }, '✓ Read') : h('span', {}, readMins(a) + ' min'))));
+    return h('a', { class: 'brief c-' + a.color, href: '#/a/' + a.id },
+      h('div', {},
+        h('span', { class: 'kick' }, a.kicker),
+        h('h3', {}, titleOf(a)),
+        h('p', {}, dek(a)),
+        h('p', { class: 'by' }, byline(a), done ? h('span', { class: 'read-tag' }, ' · ✓ Read') : ' · ' + readMins(a) + ' min')),
+      h('div', { class: 'thumb', 'aria-hidden': 'true' }, a.image ? h('img', { src: I.photos[a.image].src, alt: '', loading: 'lazy' }) : a.emoji));
+  }
+
+  /** The games and activities of the issue (shown on the front page and the Games page). */
+  function games() {
+    const t = tonight();
+    return [
+      ['🧠', 'Word Quiz', 'Trivia with the words of this issue', '#/trivia', 'c-purple'],
+      ['🔎', 'Word Search', 'Find all six words', '#/a/word-search/wordsearch', 'c-pink'],
+      ['🕎', 'Light the Hanukkiah', t && t.phase === 'during' ? 'Tonight is night ' + t.night : 'Choose a night and light it', '#/a/history/hanukkiah', 'c-gold'],
+      ['🎲', 'Spin the Dreidel', 'Win the chocolate coins', '#/a/history/dreidel', 'c-blue'],
+      ['⚽', 'Penalty Shoot-out', 'Kick the ball to the right meaning', '#/a/gaming/penalty', 'c-orange'],
+      ['💰', 'Can Money Buy It?', 'Yes or no? Sort the things', '#/a/money/moneysort', 'c-green'],
+      ['🦍', 'The Big Vote', '100 men or 1 gorilla?', '#/a/gorilla/vote-gorilla', 'c-red'],
+      ['🍩', 'Your Turn', 'Hanukkah questions and a flavor maker', '#/a/questionnaire/questionnaire', 'c-sky']
+    ];
   }
 
   function wordOfTheDay() {
-    const all = [...new Set(I.articles.flatMap(a => a.desk))].filter(w => w !== 'yizhak');
-    const day = Math.floor(Date.now() / 864e5);
-    const w = all[day % all.length]; const e = lookup(w) || { he: '', en: '' };
-    return h('section', { class: 'card wotd', 'aria-label': 'Word of the day' },
-      h('div', { class: 'sunburst', 'aria-hidden': 'true' }, '🌟'),
-      h('div', { style: { flex: 1, minWidth: 0 } },
-        h('div', { class: 'small muted' }, 'Word of the day · ', h('span', { class: 'he', lang: 'he' }, 'מילת היום')),
-        h('div', { class: 'big' }, w),
-        h('div', { class: 'he', lang: 'he' }, e.he),
-        h('div', { class: 'small muted' }, e.en)),
+    const all = [...new Set(I.articles.flatMap(a => a.desk))].filter(w => w !== 'yizhak' && lookup(w));
+    const w = all[Math.floor(Date.now() / 864e5) % all.length], e = lookup(w);
+    return h('div', { class: 'wotd-line' },
+      h('span', { class: 'small muted' }, 'Word of the day:'),
+      h('b', {}, w), h('span', { class: 'he', lang: 'he' }, e.he),
       h('button', { class: 'chip-btn icon-btn', type: 'button', 'aria-label': 'Listen to ' + w, onclick: () => speak(w, .85) }, '🔊'));
   }
 
+  function weekBar() {
+    const t = tonight(); if (!t) return null;
+    return h('a', { class: 'weekbar', href: '#/a/history/hanukkiah' },
+      h('span', { class: 'wb-ico', 'aria-hidden': 'true' }, '🕎'),
+      h('span', {}, h('b', {}, t.text), h('br'), h('span', { class: 'small' }, t.sub)),
+      h('span', { class: 'wb-go', 'aria-hidden': 'true' }, '→'));
+  }
+
   views.home = () => {
-    const unread = I.articles.find(a => !D().read[a.id]) || I.articles[0];
-    const readN = I.articles.filter(a => D().read[a.id]).length;
-    return h('div', {},
-      h('section', { class: 'hero' },
-        h('img', { src: I.photos.hanukkah.src, alt: I.photos.hanukkah.alt }),
-        h('div', { class: 'hero-text' },
-          h('span', { class: 'hero-kicker' }, '🕎 ' + I.edition + ' · ' + I.issue),
-          h('h1', {}, I.name),
-          h('p', {}, I.tagline),
-          h('small', {}, 'Written by the students of ' + I.school))),
-      h('div', { class: 'quick' },
-        h('a', { href: '#/a/' + unread.id, class: 'c-blue' }, h('span', { class: 'ico' }, '📖'), h('b', {}, readN ? 'Keep reading' : 'Start reading'), h('span', { class: 'small muted' }, readN + ' of ' + I.articles.length + ' stories read')),
-        h('a', { href: '#/trivia', class: 'c-purple' }, h('span', { class: 'ico' }, '🧠'), h('b', {}, 'Word Quiz'), h('span', { class: 'small muted' }, 'Trivia with the newspaper words')),
-        h('a', { href: '#/a/word-search', class: 'c-pink' }, h('span', { class: 'ico' }, '🔎'), h('b', {}, 'Word Search'), h('span', { class: 'small muted' }, 'Find all six words')),
-        h('a', { href: '#/a/history/hanukkiah', class: 'c-gold' }, h('span', { class: 'ico' }, '🕎'), h('b', {}, 'Light the Hanukkiah'), h('span', { class: 'small muted' }, 'And spin the dreidel!'))),
-      wordOfTheDay(),
-      h('h2', { class: 'section-title c-blue' }, h('span', { class: 'badge-ico' }, '📰'), 'Inside this issue'),
-      h('div', { class: 'stories' }, I.articles.map(storyCard)),
+    const lead = article(I.lead) || I.articles[0];
+    const ledeP = lead.blocks.find(b => b.p);
+    const leadPhoto = lead.image ? I.photos[lead.image] : null;
+    const briefs = I.articles.filter(a => ![lead.id, 'editors-note', 'team', 'word-search', 'questionnaire'].includes(a.id));
+    const editor = article('editors-note');
+    return h('div', { class: 'front' },
+      weekBar(),
+      h('article', { class: 'lead c-' + lead.color },
+        leadPhoto ? h('a', { class: 'lead-photo', href: '#/a/' + lead.id, 'aria-hidden': 'true', tabindex: '-1' }, h('img', { src: leadPhoto.src, alt: leadPhoto.alt })) : null,
+        leadPhoto ? h('p', { class: 'photo-cap' }, I.coverLine || lead.caption || '', ' ', h('span', { class: 'credit' }, 'Photo: ' + leadPhoto.credit)) : null,
+        h('span', { class: 'kick' }, lead.kicker),
+        h('h2', {}, h('a', { href: '#/a/' + lead.id }, titleOf(lead))),
+        h('p', { class: 'dek' }, dek(lead)),
+        h('p', { class: 'by' }, byline(lead)),
+        ledeP ? h('p', { class: 'lede' }, ledeP.p + ' ', h('a', { class: 'more', href: '#/a/' + lead.id }, 'Read the story →')) : null),
+      h('section', { class: 'index-box', 'aria-label': 'Inside this issue' },
+        h('div', { class: 'box-head' }, h('span', {}, 'Inside this issue'), h('span', {}, 'Page')),
+        h('div', { class: 'idx' }, I.articles.slice().sort((x, y) => x.page - y.page).map(a =>
+          h('a', { href: '#/a/' + a.id },
+            h('span', {}, titleOf(a)), D().read[a.id] ? h('span', { class: 'tick', 'aria-label': 'read' }, '✓') : null,
+            h('span', { class: 'dots', 'aria-hidden': 'true' }), h('span', { class: 'pg' }, a.page))))),
+      h('section', { class: 'briefs', 'aria-label': 'More stories' }, briefs.map(brief)),
+      h('aside', { class: 'side' },
+        h('section', { class: 'games-box' },
+          h('div', { class: 'box-head' }, h('span', {}, 'Fun & Games'), h('a', { href: '#/games' }, 'All games →')),
+          h('div', { class: 'games-mini' }, games().slice(0, 4).map(([e, name, , href, c]) => h('a', { href, class: c }, h('span', { 'aria-hidden': 'true' }, e), name))),
+          wordOfTheDay()),
+        editor ? h('a', { class: 'note-box', href: '#/a/editors-note' },
+          h('div', { class: 'box-head' }, h('span', {}, "Editor's Note")),
+          h('p', { class: 'note-quote' }, '“' + editor.blocks.find(b => b.q).q + '”'),
+          h('span', { class: 'small muted' }, 'Dear Readers, welcome to the new edition of our school newspaper! →')) : null,
+        h('a', { class: 'note-box', href: '#/a/team' },
+          h('div', { class: 'box-head' }, h('span', {}, 'Meet the Team')),
+          h('span', { class: 'small muted' }, I.team.leads.map(l => l.name + ' (' + l.role + ')').join(' · ') + ' and ' + I.team.group.length + ' more reporters →'))),
+      h('div', { class: 'front-foot' }, I.tagline, h('small', {}, 'Written by our students. Shared with our school community.')),
       footer());
   };
 
   views.stories = () => {
     const readN = I.articles.filter(a => D().read[a.id]).length;
     return h('div', {},
-      h('h1', { class: 'section-title c-blue', style: { marginTop: '6px' } }, h('span', { class: 'badge-ico' }, '📰'), 'All stories'),
-      h('p', { class: 'muted' }, `You have read ${readN} of ${I.articles.length} stories. Every story you finish gives you a ⭐!`),
-      h('div', { class: 'stories' }, I.articles.map(storyCard)),
+      h('div', { class: 'page-head' }, h('span', { class: 'kick' }, I.edition + ' · ' + I.issue), h('h1', {}, 'All Stories'),
+        h('p', { class: 'muted' }, `You have read ${readN} of ${I.articles.length} stories. Every story you finish gives you a ⭐`)),
+      h('div', { class: 'briefs all' }, I.articles.slice().sort((x, y) => x.page - y.page).map(brief)),
       footer());
   };
+
+  views.games = () => h('div', {},
+    h('div', { class: 'page-head' }, h('span', { class: 'kick' }, I.edition + ' · ' + I.issue), h('h1', {}, 'Fun & Games'),
+      h('p', { class: 'muted' }, 'Play with the words and stories of this issue and collect ⭐ stars.')),
+    h('div', { class: 'games-grid' }, games().map(([e, name, desc, href, c]) =>
+      h('a', { class: 'game-tile ' + c, href }, h('span', { class: 'e', 'aria-hidden': 'true' }, e), h('b', {}, name), h('span', { class: 'small muted' }, desc)))),
+    h('div', { class: 'games-box', style: { marginTop: '18px' } }, wordOfTheDay()),
+    footer());
 
   function footer() {
     const photos = Object.values(I.photos);
@@ -442,14 +516,13 @@ window.NEN = (() => {
       h('b', {}, 'You reached the end of the story!'));
 
     const view = h('article', { class: 'c-' + a.color },
-      h('a', { class: 'back', href: '#/stories' }, '← All stories'),
-      a.image ? photo(a.image, 'art-hero', a.caption) : h('div', { class: 'art-hero' }, emojiHero(a)),
+      h('div', { class: 'art-top' }, h('a', { class: 'back', href: '#/' }, '← Front page'), h('span', {}, a.kicker), h('span', {}, 'Page ' + a.page)),
       h('header', { class: 'art-head' },
-        h('span', { class: 'kicker' }, a.emoji + ' ' + a.kicker),
         h('h1', {}, a.title),
         a.subtitle ? h('p', { class: 'sub' }, a.subtitle) : null,
         h('div', { class: 'byline' }, h('span', { style: { display: 'flex' } }, authors.map((n, i) => { const av = avatar(n); if (i) av.style.marginLeft = '-10px'; return av; })),
           h('span', {}, 'By ', h('b', {}, a.author.replace(' | ', ' & '))), h('span', {}, '· ' + readMins(a) + ' min read'))),
+      a.image ? photo(a.image, 'art-hero', a.caption) : h('div', { class: 'art-hero' }, emojiHero(a)),
       h('div', { class: 'tools' }, readBtn, sizeBtn,
         h('a', { class: 'chip-btn', href: I.original + '#page=' + a.page, target: '_blank', rel: 'noopener' }, '📄 Original page')),
       h('div', { class: 'tip' }, h('b', { 'aria-hidden': 'true' }, '👆'),
@@ -511,8 +584,13 @@ window.NEN = (() => {
     };
     drawWords();
     const badges = badgeList();
+    const soundBtn = h('button', { class: 'chip-btn', type: 'button' });
+    const drawSound = () => { soundBtn.textContent = d.sound ? '🔔 Sounds: on' : '🔕 Sounds: off'; soundBtn.setAttribute('aria-pressed', String(d.sound)); };
+    soundBtn.onclick = () => { d.sound = !d.sound; store.save(); drawSound(); sfx('tap'); };
+    drawSound();
     return h('div', {},
-      h('h1', { class: 'section-title c-gold', style: { marginTop: '6px' } }, h('span', { class: 'badge-ico' }, '⭐'), 'My Stars'),
+      h('div', { class: 'page-head' }, h('span', { class: 'kick' }, I.edition + ' · ' + I.issue), h('h1', {}, '⭐ My Stars'),
+        h('div', { class: 'row' }, soundBtn)),
       h('div', { class: 'stat-grid' },
         h('div', { class: 'stat' }, h('b', {}, d.stars), h('small', {}, 'stars')),
         h('div', { class: 'stat' }, h('b', {}, Object.keys(d.read).length + '/' + I.articles.length), h('small', {}, 'stories read')),
@@ -538,9 +616,11 @@ window.NEN = (() => {
     else if (parts[0] === 'stories') { v = views.stories(); nav = 'stories'; }
     else if (parts[0] === 'trivia') { v = views.trivia(parts[1]); nav = 'trivia'; }
     else if (parts[0] === 'me') { v = views.me(); nav = 'me'; }
+    else if (parts[0] === 'games') { v = views.games(); nav = 'games'; }
     else v = views.home();
     app.replaceChildren(v);
-    app.classList.toggle('wide', nav === 'home' || nav === 'stories');
+    app.classList.toggle('wide', nav === 'home');
+    document.body.classList.toggle('compact', nav !== 'home');
     v.classList.add('view-enter');
     if (!(parts[0] === 'a' && parts[2])) scrollTo({ top: 0 });
     document.querySelectorAll('[data-nav]').forEach(a => { const on = a.dataset.nav === nav; a.classList.toggle('active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -550,13 +630,14 @@ window.NEN = (() => {
 
   function start() {
     updateStarChip();
-    const sb = document.getElementById('soundBtn');
-    const drawSound = () => { sb.textContent = D().sound ? '🔔' : '🔕'; sb.setAttribute('aria-label', D().sound ? 'Sound effects on' : 'Sound effects off'); };
-    drawSound();
-    sb.onclick = () => { D().sound = !D().sound; store.save(); drawSound(); sfx('tap'); };
+    const narrow = innerWidth < 520;
+    document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-GB', narrow ? { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    document.getElementById('mastSchool').textContent = I.school;
+    document.getElementById('mastLine').replaceChildren(
+      h('span', {}, I.edition), h('span', { 'aria-hidden': 'true' }, '•'), h('span', {}, I.issue), h('span', { 'aria-hidden': 'true' }, '•'), h('span', {}, I.month || ''));
     addEventListener('hashchange', route);
     route();
   }
 
-  return { h, esc, shuffle, pick, store, D, award, toast, confetti, sfx, speak, lookup, baseForms, wordsHTML, deskSet, avatar, article, views, widgets, start, cleanup: f => cleanups.push(f), photo };
+  return { h, esc, shuffle, pick, store, D, award, toast, confetti, sfx, speak, lookup, baseForms, wordsHTML, deskSet, avatar, article, views, widgets, start, cleanup: f => cleanups.push(f), photo, tonight };
 })();
